@@ -233,7 +233,7 @@ internal sealed class SettingsWindow : GlassWindow
             var notes = new RectangleF(c.X, y, c.Width, 150);
             Card(g, notes, 16);
             DrawText(g, "Bu sürümde", Bold(12.5f), P.Text, new RectangleF(notes.X + 18, notes.Y + 12, 300, 20));
-            string text = string.Join("\n", Updater.Notes.Replace("\r", "").Split('\n').Where(l => l.Trim().Length > 0).Take(6)).Replace("**", "");
+            string text = string.Join("\n", PlainNotes(Updater.Notes).Take(7));
             DrawText(g, text, F(11.5f), P.Sub, new RectangleF(notes.X + 18, notes.Y + 36, notes.Width - 36, notes.Height - 44), wrap: true);
             y = notes.Bottom + 12;
         }
@@ -244,6 +244,19 @@ internal sealed class SettingsWindow : GlassWindow
         Button(g, "up:history", "Sürüm geçmişi", new RectangleF(c.X, y + 2, lw, 36), () => AppInfo.Open(AppInfo.ReleasesUrl), glyph: "\uE81C");
     }
     Icon? _appIcon;
+
+    /// <summary>Release notes (Markdown) as plain lines: headings without "#", list items with "•", no bold marks or quotes.</summary>
+    static IEnumerable<string> PlainNotes(string md)
+    {
+        foreach (var raw in md.Replace("\r", "").Split('\n'))
+        {
+            string l = raw.Trim().Replace("**", "").Replace("`", "");
+            if (l.Length == 0 || l.StartsWith(">")) continue;
+            if (l.StartsWith("#")) { l = l.TrimStart('#').Trim(); if (l.Length > 0) yield return l; continue; }
+            if (l.StartsWith("- ") || l.StartsWith("* ")) l = "• " + l[2..];
+            yield return l;
+        }
+    }
 
     // ------------------------------------------------------------------ about
     void AboutPage(Graphics g, RectangleF c)
