@@ -4,8 +4,6 @@ Windows 11 için hafif, sistem tepsisinde çalışan kişisel bir kontrol merkez
 tamamen kendi çizimi (yuvarlak köşeli, katmanlı pencereler, ClearType yazılar). Önceliği **düşük kaynak tüketimi**:
 duvar kâğıdı videosu olmadan arka planda yaklaşık 35 MB bellek kullanır.
 
-![Kontrol paneli](docs/kontrol-paneli.png)
-
 ## Özellikler
 
 - **Kontrol paneli:** İşlemci, ekran kartı, bellek ve ağ göstergeleri; işlemci geçmişi, diskler, ses çıkışı ve hızlı araçlar.
@@ -37,11 +35,6 @@ duvar kâğıdı videosu olmadan arka planda yaklaşık 35 MB bellek kullanır.
   - Exe .NET'i içinde taşır. Başka bir yerden açılınca kurulum penceresini gösterir; kurulum yönetici izni istemez.
   - Sıcaklık okuyucusu için yalnızca bir kez yönetici izni gerekir.
   - "Yüklü uygulamalar"dan kaldırılınca değiştirdiği her şeyi eski haline döndürür.
-
-<p>
-  <img src="docs/ayarlar-performans.png" width="49%" alt="Performans ayarları">
-  <img src="docs/ayarlar-temizlik.png" width="49%" alt="Temizlik">
-</p>
 
 ## Kurulum
 
