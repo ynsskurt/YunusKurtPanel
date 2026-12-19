@@ -63,6 +63,9 @@ internal sealed class AppConfig
     public string? GamePowerRestore { get; set; }
     /// <summary>Power values a mode changed, as "scheme|setting|ac/dc|old value", put back when it ends.</summary>
     public List<string> PowerUndo { get; set; } = new();
+    /// <summary>Look for a new version on GitHub once a day (one small request).</summary>
+    public bool AutoUpdateCheck { get; set; } = true;
+    public DateTime? LastUpdateCheck { get; set; }
     /// <summary>A Windows notification when the CPU or graphics card runs too hot.</summary>
     public bool HeatAlerts { get; set; } = true;
 

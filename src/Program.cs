@@ -24,6 +24,7 @@ internal static class Program
         if (args.Contains("--clean")) return DiskCleanup.CleanElevated(args);                    // elevated: Windows temp / Update leftovers
         if (args.Contains("--install-sensors")) return Installer.InstallSensorsElevated();         // elevated: PawnIO + the reader's task
         if (args.Contains("--uninstall-sensors")) return Installer.UninstallSensorsElevated();
+        if (args.Contains("--apply-update")) { ApplicationConfiguration.Initialize(); return Installer.ApplyUpdate(); }
         if (args.Contains("--uninstall")) { ApplicationConfiguration.Initialize(); return Installer.Uninstall(); }
         if (args.Length == 0 && !Installer.IsInstalledCopy)
         {
@@ -51,6 +52,7 @@ internal static class Program
         Trace.Log($"start, menu guard ready={MenuModeGuard.Ready}");
         var ctx = new TrayContext();
         if (group != null) ctx.Post($"group|{group}|{cur.X}|{cur.Y}");
+        else if (args.Contains("--updated")) ctx.Post("updated");
         else if (trayOnly) ctx.WelcomeIfEnabled();          // started with Windows
         else ctx.Post(args.Contains("--editor") ? "editor" : args.Contains("--audio") ? "audio" : "dashboard");
         Application.Run(ctx);

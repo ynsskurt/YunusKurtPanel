@@ -37,7 +37,8 @@ internal sealed class SettingsWindow : GlassWindow
         var blink = new System.Windows.Forms.Timer { Interval = 530 };
         blink.Tick += (_, _) => { if (_editing || _toast != null || _deleteArmedUntil != 0) Invalidate(); };
         blink.Start();
-        _cleanup = () => { blink.Dispose(); _vf.Dispose(); _audio.StatusChanged -= OnAudio; };
+        Updater.Changed += OnUpdater;
+        _cleanup = () => { blink.Dispose(); _vf.Dispose(); _audio.StatusChanged -= OnAudio; Updater.Changed -= OnUpdater; };
         FormClosed += (_, _) => Cleanup();
     }
 
@@ -52,6 +53,8 @@ internal sealed class SettingsWindow : GlassWindow
         if (page == "clean" && !_cleanBusy) _clean = null;
         Invalidate();
     }
+
+    void OnUpdater() { try { if (IsHandleCreated && !IsDisposed) BeginInvoke(Invalidate); } catch { } }
 
     void OnAudio() { if (IsHandleCreated && !IsDisposed) BeginInvoke(() => { _vf.Rehook(); Invalidate(); }); }
 
@@ -87,15 +90,17 @@ internal sealed class SettingsWindow : GlassWindow
 
         // navigation (on an opaque card, so its text is ClearType too)
         Card(g, new RectangleF(10, 64, NavW - 4, H - 64 - 24), 16);
-        NavItem(g, "nav:groups", "", "Gruplar", 72, _page == "groups", () => ShowPage("groups"));
-        NavItem(g, "nav:audio", "", "Ses", 116, _page == "audio", () => ShowPage("audio"));
-        NavItem(g, "nav:general", "", "Genel", 160, _page == "general", () => ShowPage("general"));
-        NavItem(g, "nav:theme", "", "Tema", 204, _page == "theme", () => ShowPage("theme"));
-        NavItem(g, "nav:wall", "", "Duvar kağıdı", 248, _page == "wallpaper", () => ShowPage("wallpaper"));
-        NavItem(g, "nav:snow", "", "Kar", 292, _page == "snow", () => ShowPage("snow"));
-        NavItem(g, "nav:startup", "\uE768", "Başlangıç", 336, _page == "startup", () => ShowPage("startup"));
-        NavItem(g, "nav:clean", "\uE74D", "Temizlik", 380, _page == "clean", () => ShowPage("clean"));
-        NavItem(g, "nav:perf", "\uE945", "Performans", 424, _page == "perf", () => ShowPage("perf"));
+        NavItem(g, "nav:general", "", "Genel", 72, _page == "general", () => ShowPage("general"));
+        NavItem(g, "nav:update", "\uE895", "Güncelleştirmeler", 116, _page == "update", () => ShowPage("update"));
+        NavItem(g, "nav:theme", "", "Tema", 160, _page == "theme", () => ShowPage("theme"));
+        NavItem(g, "nav:wall", "", "Duvar kağıdı", 204, _page == "wallpaper", () => ShowPage("wallpaper"));
+        NavItem(g, "nav:snow", "", "Kar", 248, _page == "snow", () => ShowPage("snow"));
+        NavItem(g, "nav:groups", "", "Gruplar", 292, _page == "groups", () => ShowPage("groups"));
+        NavItem(g, "nav:audio", "", "Ses", 336, _page == "audio", () => ShowPage("audio"));
+        NavItem(g, "nav:perf", "\uE945", "Performans", 380, _page == "perf", () => ShowPage("perf"));
+        NavItem(g, "nav:startup", "\uE768", "Başlangıç", 424, _page == "startup", () => ShowPage("startup"));
+        NavItem(g, "nav:clean", "\uE74D", "Temizlik", 468, _page == "clean", () => ShowPage("clean"));
+        NavItem(g, "nav:about", "\uE946", "Hakkında", 512, _page == "about", () => ShowPage("about"));
 
         var content = new RectangleF(NavW + Gap, 72, W - NavW - Gap - 24, H - 72 - 24);
         switch (_page)
@@ -108,7 +113,10 @@ internal sealed class SettingsWindow : GlassWindow
             case "startup": StartupPage(g, content); break;
             case "clean": CleanPage(g, content); break;
             case "perf": PerformancePage(g, content); break;
-            default: GroupsPage(g, content); break;
+            case "update": UpdatePage(g, content); break;
+            case "about": AboutPage(g, content); break;
+            case "groups": GroupsPage(g, content); break;
+            default: GeneralPage(g, content); break;
         }
 
         if (_toast != null && Environment.TickCount64 < _toastUntil)
@@ -180,6 +188,124 @@ internal sealed class SettingsWindow : GlassWindow
         y += 28;
         SwitchRow(g, "sw:autohide", c, y, "Görev çubuğunu otomatik gizle", "Fare ekranın altına gidince görünür; masaüstünde daha çok yer kalır.",
             _cfg.TaskbarAutoHide, v => { _cfg.TaskbarAutoHide = v; Taskbar.AutoHide = v; });
+    }
+
+    // ------------------------------------------------------------------ updates
+    void UpdatePage(Graphics g, RectangleF c)
+    {
+        DrawText(g, "GÜNCELLEŞTİRMELER", Bold(11.5f), P.Sub, new RectangleF(c.X + 6, c.Y, 300, 18));
+        var card = new RectangleF(c.X, c.Y + 24, c.Width, 104);
+        Card(g, card, 16);
+        _appIcon ??= new Icon(Theme.AppIcon, 48, 48);
+        g.DrawIcon(_appIcon, new Rectangle((int)card.X + 20, (int)card.Y + 28, 48, 48));
+        DrawText(g, AppConfig.AppName, Bold(15), P.Text, new RectangleF(card.X + 84, card.Y + 22, card.Width - 330, 24));
+        DrawText(g, $"Yüklü sürüm: {AppInfo.VersionText}", F(12.5f), P.Sub, new RectangleF(card.X + 84, card.Y + 47, card.Width - 330, 20));
+        string status = Updater.Current switch
+        {
+            Updater.State.Checking => "GitHub'da yeni sürüm aranıyor…",
+            Updater.State.UpToDate => $"Program güncel. Son denetim: {Updater.LastCheck:HH:mm}",
+            Updater.State.Available => $"Yeni sürüm hazır: {Updater.LatestVersion}",
+            Updater.State.Downloading => $"İndiriliyor… %{Updater.Percent}",
+            Updater.State.Installing => "Kuruluyor; panel birazdan yeniden açılacak…",
+            Updater.State.Failed => Updater.Error ?? "Bir sorun oluştu.",
+            _ => "Yeni bir sürüm olup olmadığını denetleyebilirsiniz.",
+        };
+        Color sc = Updater.Current == Updater.State.Available ? P.Accent : Updater.Current == Updater.State.Failed ? P.Danger : P.Sub;
+        DrawText(g, status, F(12.5f), sc, new RectangleF(card.X + 84, card.Y + 68, card.Width - 330, 20));
+        if (Updater.Current == Updater.State.Downloading)
+        {
+            var bar = new RectangleF(card.X + 84, card.Bottom - 12, card.Width - 330, 4);
+            FillRound(g, bar, 2, P.Track);
+            FillRound(g, new RectangleF(bar.X, bar.Y, bar.Width * Updater.Percent / 100f, bar.Height), 2, P.Accent);
+        }
+
+        bool busy = Updater.Current is Updater.State.Checking or Updater.State.Downloading or Updater.State.Installing;
+        string label = Updater.Current == Updater.State.Available ? $"{Updater.LatestVersion} sürümünü yükle" : busy ? "Lütfen bekleyin…" : "Güncelleştirmeleri denetle";
+        float bw = Math.Max(210, ButtonWidth(g, label, true));
+        var br = new RectangleF(card.Right - 20 - bw, card.Y + (card.Height - 40) / 2, bw, 40);
+        if (busy) { FillRound(g, br, 12, P.Chip); DrawText(g, label, F(12.5f), P.Sub, br, StringAlignment.Center, StringAlignment.Center); }
+        else if (Updater.Current == Updater.State.Available) Button(g, "up:install", label, br, () => _ = Updater.InstallAsync(), primary: true, glyph: "\uE896");
+        else Button(g, "up:check", label, br, () => _ = Updater.CheckAsync(), primary: true, glyph: "\uE895");
+
+        float y = card.Bottom + 12;
+        if (Updater.Current == Updater.State.Available && !string.IsNullOrWhiteSpace(Updater.Notes))
+        {
+            var notes = new RectangleF(c.X, y, c.Width, 150);
+            Card(g, notes, 16);
+            DrawText(g, "Bu sürümde", Bold(12.5f), P.Text, new RectangleF(notes.X + 18, notes.Y + 12, 300, 20));
+            string text = string.Join("\n", Updater.Notes.Replace("\r", "").Split('\n').Where(l => l.Trim().Length > 0).Take(6)).Replace("**", "");
+            DrawText(g, text, F(11.5f), P.Sub, new RectangleF(notes.X + 18, notes.Y + 36, notes.Width - 36, notes.Height - 44), wrap: true);
+            y = notes.Bottom + 12;
+        }
+        y = SwitchRow(g, "sw:autoupdate", c, y, "Güncelleştirmeleri kendiliğinden denetle",
+            "Günde bir kez GitHub'a bakar ve yeni sürüm olunca bildirir. Kurmadan önce her zaman sizin onayınızı bekler.",
+            _cfg.AutoUpdateCheck, v => _cfg.AutoUpdateCheck = v);
+        float lw = ButtonWidth(g, "Sürüm geçmişi", true);
+        Button(g, "up:history", "Sürüm geçmişi", new RectangleF(c.X, y + 2, lw, 36), () => AppInfo.Open(AppInfo.ReleasesUrl), glyph: "\uE81C");
+    }
+    Icon? _appIcon;
+
+    // ------------------------------------------------------------------ about
+    void AboutPage(Graphics g, RectangleF c)
+    {
+        var head = new RectangleF(c.X, c.Y, c.Width, 132);
+        Card(g, head, 16);
+        _appIconBig ??= new Icon(Theme.AppIcon, 96, 96);
+        g.DrawIcon(_appIconBig, new Rectangle((int)head.X + 22, (int)head.Y + 22, 88, 88));
+        DrawText(g, AppConfig.AppName, Bold(19), P.Text, new RectangleF(head.X + 128, head.Y + 24, head.Width - 150, 30));
+        DrawText(g, $"Sürüm {AppInfo.VersionText}  ·  Geliştiren: {AppInfo.Author}", F(12.5f), P.Sub, new RectangleF(head.X + 128, head.Y + 56, head.Width - 150, 20));
+        DrawText(g, "Windows için hafif, sistem tepsisinde çalışan kişisel kontrol merkezi: sistem durumu, oyun ve sessiz mod, görev çubuğu, hareketli duvar kâğıdı ve daha fazlası.",
+            F(12), P.Sub, new RectangleF(head.X + 128, head.Y + 80, head.Width - 150, 40), wrap: true);
+
+        float y = head.Bottom + 16;
+        DrawText(g, "BİLGİ", Bold(11.5f), P.Sub, new RectangleF(c.X + 6, y, 300, 18));
+        y += 24;
+        var info = new RectangleF(c.X, y, c.Width, 4 * 26 + 18);
+        Card(g, info, 16);
+        var osv = Environment.OSVersion.Version;   // Windows 11 still reports 10.0; its builds start at 22000
+        string os = $"Windows {(osv.Major == 10 && osv.Build >= 22000 ? 11 : osv.Major)} (derleme {osv.Build})";
+        var rows = new[]
+        {
+            ("Sürüm", AppInfo.VersionText),
+            ("Çalışma ortamı", $".NET {Environment.Version} (programın içinde)"),
+            ("İşletim sistemi", os),
+            ("Lisans", "GPL-3.0 · ticari olmayan kullanım"),
+        };
+        for (int i = 0; i < rows.Length; i++)
+        {
+            var r = new RectangleF(info.X + 18, info.Y + 9 + i * 26, info.Width - 36, 26);
+            DrawText(g, rows[i].Item1, F(12.5f), P.Sub, new RectangleF(r.X, r.Y, 160, r.Height), v: StringAlignment.Center);
+            DrawText(g, rows[i].Item2, F(12.5f), P.Text, new RectangleF(r.X + 160, r.Y, r.Width - 160, r.Height), v: StringAlignment.Center);
+        }
+
+        y = info.Bottom + 16;
+        float x = c.X;
+        void Link(string key, string text, string glyph, Action a)
+        {
+            float w = ButtonWidth(g, text, true);
+            if (x + w > c.Right) { x = c.X; y += 46; }
+            Button(g, key, text, new RectangleF(x, y, w, 36), a, glyph: glyph);
+            x += w + 10;
+        }
+        Link("ab:github", "GitHub sayfası", "\uE774", () => AppInfo.Open(AppInfo.RepoUrl));
+        Link("ab:issue", "Sorun bildir", "\uE8F2", () => AppInfo.Open(AppInfo.IssuesUrl));
+        Link("ab:license", "Lisans", "\uE8A5", () => AppInfo.Open(AppInfo.LicenseUrl));
+        Link("ab:notices", "Üçüncü taraf bileşenler", "\uE8FD", () => AppInfo.Open(AppInfo.NoticesUrl));
+        Link("ab:data", "Ayar klasörünü aç", "\uE8B7", () => AppInfo.Open(AppConfig.DataDir));
+        y += 46; x = c.X;
+        float dw = ButtonWidth(g, "Programı kaldır", true);
+        Button(g, "ab:uninstall", "Programı kaldır", new RectangleF(c.X, y, dw, 36), Uninstall, danger: true, glyph: "\uE74D");
+
+        DrawText(g, $"© {DateTime.Now.Year} {AppInfo.Author}. Kar özelliği Snowhush'ı, sıcaklık okuma PawnIO'yu kullanır; görev çubuğu boyama TranslucentTB'den esinlenmiştir.",
+            F(11), P.Sub, new RectangleF(c.X + 6, c.Bottom - 34, c.Width - 12, 34), wrap: true);
+    }
+    Icon? _appIconBig;
+
+    void Uninstall()
+    {
+        string exe = Installer.IsInstalledCopy ? Environment.ProcessPath! : Installer.Exe;
+        if (!File.Exists(exe)) { Toast("Program kurulu değil; kaldırılacak bir şey yok."); return; }
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe, "--uninstall") { UseShellExecute = true })?.Dispose(); } catch { }
     }
 
     // ------------------------------------------------------------------ performance

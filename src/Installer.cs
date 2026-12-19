@@ -61,10 +61,12 @@ internal static class Installer
         CreateShortcut(StartMenuLink, Exe, "");
         using (var u = Registry.CurrentUser.CreateSubKey(UninstallKey))
         {
-            var ver = typeof(Installer).Assembly.GetName().Version;
             u.SetValue("DisplayName", AppConfig.AppName);
             u.SetValue("DisplayIcon", Exe);
-            u.SetValue("DisplayVersion", ver == null ? "1.0" : $"{ver.Major}.{ver.Minor}.{ver.Build}");
+            u.SetValue("DisplayVersion", AppInfo.VersionText);
+            u.SetValue("URLInfoAbout", AppInfo.RepoUrl);
+            u.SetValue("URLUpdateInfo", AppInfo.ReleasesUrl);
+            u.SetValue("HelpLink", AppInfo.IssuesUrl);
             u.SetValue("Publisher", "Yunus Kurt");
             u.SetValue("InstallLocation", Dir);
             u.SetValue("UninstallString", $"\"{Exe}\" --uninstall");
@@ -110,6 +112,47 @@ internal static class Installer
             return Run("schtasks.exe", $"/Create /TN \"{SensorTask}\" /TR \"\\\"{Exe}\\\" --sensors\" /SC ONLOGON /RL HIGHEST /F", 15000) == 0 ? 0 : 2;
         }
         catch { return 3; }
+    }
+
+    // ------------------------------------------------------------------ update
+    /// <summary>
+    /// "--apply-update": this (newly downloaded) exe replaces the installed one — the panel is closed, the file copied,
+    /// the version in "Yüklü uygulamalar" updated and the panel started again. Settings, shortcuts and the sensor task
+    /// stay as they are (same path).
+    /// </summary>
+    public static int ApplyUpdate()
+    {
+        try
+        {
+            StopRunningPanel();
+            Directory.CreateDirectory(Dir);
+            CopyWithRetry(Environment.ProcessPath!, Exe);
+            try
+            {
+                using var u = Registry.CurrentUser.CreateSubKey(UninstallKey);
+                u.SetValue("DisplayVersion", AppInfo.VersionText);
+                u.SetValue("EstimatedSize", (int)(new FileInfo(Exe).Length / 1024), RegistryValueKind.DWord);
+            }
+            catch { }
+            Process.Start(new ProcessStartInfo(Exe, "--updated") { UseShellExecute = true, WorkingDirectory = Dir })?.Dispose();
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("Güncelleme kurulamadı: " + ex.Message, AppConfig.AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return 1;
+        }
+    }
+
+    /// <summary>Downloaded update files left in the temp folder (the updater cannot delete itself).</summary>
+    public static void RemoveDownloadedUpdates()
+    {
+        try
+        {
+            foreach (var f in Directory.GetFiles(Path.GetTempPath(), "YunusKurtPanel-*.exe"))
+                try { File.Delete(f); } catch { }
+        }
+        catch { }
     }
 
     // ------------------------------------------------------------------ uninstall
@@ -207,7 +250,7 @@ internal static class Installer
         for (int i = 0; ; i++)
         {
             try { File.Copy(from, to, true); return; }
-            catch when (i < 40) { Thread.Sleep(500); }   // the old exe may still be closing (the sensor reader holds it ~15 s)
+            catch when (i < 120) { Thread.Sleep(500); }   // the old exe may still be closing (the sensor reader holds it ~15 s)
         }
     }
 

@@ -25,7 +25,7 @@ internal sealed class TrayContext : ApplicationContext
         menu.Items.Add(new ToolStripMenuItem("Kontrol paneli", null, (_, _) => ShowDashboard()) { ForeColor = Theme.Text, Font = new Font(menu.Font, FontStyle.Bold) });
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(_groupsMenu);
-        menu.Items.Add("Ayarlar…", null, (_, _) => OpenEditor());
+        menu.Items.Add("Ayarlar…", null, (_, _) => OpenSettings("general"));
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(BuildAudioMenu());
         menu.Items.Add(BuildTaskbarMenu());
@@ -35,6 +35,7 @@ internal sealed class TrayContext : ApplicationContext
         _startup.Checked = _cfg.StartWithWindows;
         _startup.CheckedChanged += (_, _) => { _cfg.StartWithWindows = _startup.Checked; _cfg.Save(); };
         menu.Items.Add(_startup);
+        menu.Items.Add("Hakkında", null, (_, _) => OpenSettings("about"));
         menu.Items.Add("Çıkış", null, (_, _) => ExitApp());
         menu.Opening += (_, _) => { FillGroupsMenu(); if (_startup.Checked != _cfg.StartWithWindows) _startup.Checked = _cfg.StartWithWindows; };   // may have changed in Ayarlar
 
@@ -53,6 +54,9 @@ internal sealed class TrayContext : ApplicationContext
         PowerModes.Init(_cfg);
         _game = new GameMode(_cfg);
         _heat = new HeatWatch(_cfg, _tray);
+        Updater.StartAuto(_cfg, text => { _balloonOpensUpdate = true; _tray.ShowBalloonTip(10_000, "Güncelleştirme var", text, ToolTipIcon.Info); });
+        _tray.BalloonTipClicked += (_, _) => { if (_balloonOpensUpdate) OpenSettings("update"); _balloonOpensUpdate = false; };
+        _tray.BalloonTipClosed += (_, _) => _balloonOpensUpdate = false;
         // a monitor switched on/off, reconnected or rotated: rebuild the video windows for the new layout
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnDisplayChanged;
 
@@ -80,7 +84,7 @@ internal sealed class TrayContext : ApplicationContext
             // sources for the tiles: Ayarlar draws 32 px tiles, the group panels 48 px; Tile() asks for twice the size
             int[] sizes = { (int)Math.Round(64 * s), (int)Math.Round(96 * s), (int)Math.Round(32 * s), (int)Math.Round(48 * s) };
             IconCache.Prewarm(_cfg.Groups.SelectMany(Config_Items), sizes);
-            if (Installer.IsInstalledCopy) Task.Run(Components.RemoveOld);   // parts of older builds
+            if (Installer.IsInstalledCopy) Task.Run(() => { Components.RemoveOld(); Installer.RemoveDownloadedUpdates(); });   // parts of older builds, downloaded updates
         };
         once.Start();
     }
@@ -99,6 +103,7 @@ internal sealed class TrayContext : ApplicationContext
     readonly AudioManager _audio;
     GameMode? _game;
     HeatWatch? _heat;
+    bool _balloonOpensUpdate;
 
     /// <summary>"Ses çıkışı": YK-Audio (both monitors) or a single speaker, plus the sound window.</summary>
     ToolStripMenuItem BuildAudioMenu()
@@ -212,7 +217,7 @@ internal sealed class TrayContext : ApplicationContext
             BringForward(_dashboard);
             return;
         }
-        _dashboard = new Dashboard(_audio, OpenEditor, OpenAudioWindow, () => OpenSettings("clean"));
+        _dashboard = new Dashboard(_audio, () => OpenSettings("general"), OpenAudioWindow, () => OpenSettings("clean"));
         _dashboard.FormClosed += (_, _) =>
         {
             _dashboard = null;
@@ -308,6 +313,9 @@ internal sealed class TrayContext : ApplicationContext
             case "gc":   // diagnostics: give back what closed windows left behind, now
                 ReleaseMemory();
                 break;
+            case "updated":   // started by the updater
+                _tray.ShowBalloonTip(6000, "Güncellendi", $"{AppConfig.AppName} {AppInfo.VersionText} sürümüne güncellendi.", ToolTipIcon.Info);
+                break;
             case "quit":   // the installer replaces or removes this copy
                 ExitApp();
                 break;
@@ -354,7 +362,7 @@ internal sealed class TrayContext : ApplicationContext
                 {
                     GlassPalette.Name = p.Id; GlassWindow.ThemeMode = m;
                     using (var d = new Dashboard(_audio, () => { }, () => { })) { d.WarmUp(); Save(d, $"dash_{p.Id}_{m}"); }
-                    foreach (var page in new[] { "groups", "audio", "general", "theme", "wallpaper", "snow", "startup", "clean", "perf" })
+                    foreach (var page in new[] { "groups", "audio", "general", "theme", "wallpaper", "snow", "startup", "clean", "perf", "update", "about" })
                         using (var s = new SettingsWindow(_cfg, _audio, page)) Save(s, $"set-{page}_{p.Id}_{m}");
                     if (_cfg.Groups.Count > 0)
                         using (var f = new GroupFlyout())
