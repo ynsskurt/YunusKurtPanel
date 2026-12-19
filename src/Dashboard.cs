@@ -17,6 +17,12 @@ internal sealed class Dashboard : GlassWindow
     readonly AudioManager _audio;
     readonly Action _openGroups, _openAudio, _openClean;
     readonly SystemMonitor _mon = new();
+
+    /// <summary>For --snapshot: real readings (a CPU load needs two samples a moment apart, the disks one full update).</summary>
+    public void WarmUp()
+    {
+        for (int i = 0; i < 24; i++) { Thread.Sleep(250); _mon.Update(); }   // a short history for the graph too
+    }
     readonly System.Windows.Forms.Timer _timer = new() { Interval = 1000 };
     float _volume = -1;
     string? _toast; long _toastUntil;

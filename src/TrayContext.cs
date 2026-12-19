@@ -353,8 +353,8 @@ internal sealed class TrayContext : ApplicationContext
                 foreach (var m in new[] { "dark", "light" })
                 {
                     GlassPalette.Name = p.Id; GlassWindow.ThemeMode = m;
-                    using (var d = new Dashboard(_audio, () => { }, () => { })) Save(d, $"dash_{p.Id}_{m}");
-                    foreach (var page in new[] { "groups", "audio", "general", "theme", "wallpaper", "snow" })
+                    using (var d = new Dashboard(_audio, () => { }, () => { })) { d.WarmUp(); Save(d, $"dash_{p.Id}_{m}"); }
+                    foreach (var page in new[] { "groups", "audio", "general", "theme", "wallpaper", "snow", "startup", "clean", "perf" })
                         using (var s = new SettingsWindow(_cfg, _audio, page)) Save(s, $"set-{page}_{p.Id}_{m}");
                     if (_cfg.Groups.Count > 0)
                         using (var f = new GroupFlyout())
