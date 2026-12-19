@@ -32,6 +32,7 @@ duvar kâğıdı videosu olmadan arka planda yaklaşık 35 MB bellek kullanır.
 - **Bakım:**
   - **Başlangıç uygulamaları:** Görev Yöneticisi'nin yöntemiyle açılıp kapatılır.
   - **Temizlik:** Önce ne kadar yer açılacağı ölçülür, sonra yalnız seçilenler silinir.
+- **Güncelleştirmeler:** GitHub'daki yeni sürümü günde bir kez denetler. Onay verilince indirir, SHA-256 özetini doğrular ve ayarlara dokunmadan kendini günceller.
 - **Aşırı ısınma uyarısı:** İşlemci ya da ekran kartı çok ısınırsa Windows bildirimi gösterir.
 - **Tek dosya, kendi kendini kurar:**
   - Exe .NET'i içinde taşır. Başka bir yerden açılınca kurulum penceresini gösterir; kurulum yönetici izni istemez.
