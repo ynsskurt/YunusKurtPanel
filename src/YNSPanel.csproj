@@ -1,0 +1,52 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>YunusKurtPanel</AssemblyName>
+    <RootNamespace>YNSPanel</RootNamespace>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ApplicationVisualStyles>true</ApplicationVisualStyles>
+    <ApplicationDefaultFont>Segoe UI, 9pt</ApplicationDefaultFont>
+    <Version>0.1.0</Version>
+    <Product>Yunus Kurt Yönetim Paneli</Product>
+
+    <!-- Low footprint: workstation, non-concurrent GC, no extra satellite assemblies -->
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <TieredPGO>true</TieredPGO>
+    <SatelliteResourceLanguages>tr</SatelliteResourceLanguages>
+
+    <!-- Distribution: a single exe that carries .NET itself, so it runs on any 64-bit Windows 10/11 as it is -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <DebugType>none</DebugType>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="app.ico" LogicalName="app.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+  </ItemGroup>
+
+  <!-- One exe: parts that must exist as files of their own are written out on first use (Components.cs) -->
+  <ItemGroup>
+    <EmbeddedResource Include="embed\IntelMSR.bin" LogicalName="IntelMSR.bin" />
+    <EmbeddedResource Include="embed\AMDFamily17.bin" LogicalName="AMDFamily17.bin" />
+    <EmbeddedResource Include="embed\PawnIO_setup.exe" LogicalName="c/PawnIO_setup.exe" />
+    <EmbeddedResource Include="yktaskbar.dll" LogicalName="c/yktaskbar.dll" />
+    <EmbeddedResource Include="Snowhush\**" LogicalName="c/Snowhush/%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>
+
